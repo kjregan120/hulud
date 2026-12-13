@@ -14,3 +14,7 @@ Open `index.html` in a browser. It's a single file with no build step; `poster.j
 ## Credits
 
 Poster image and game concept: Founder, AI Angie LLC.
+
+## License
+
+MIT, see [LICENSE](LICENSE). It covers everything in this repo, including `poster.jpg`.
