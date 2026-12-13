@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hulud.io">
+<meta name="theme-color" content="#04080a">
+<title>Hulud.io</title>
+<meta name="claude:search" content="A slither.io-style browser game that plays out how a computer worm spreads: steer a glowing worm between repositories, poison AI agent config files like CLAUDE.md, wait for developer cursors to open them, steal tokens to unlock locked repos, and watch copies of yourself spread. Scanner worms, careful developers, token rotation and a noise meter fight back. Neon green, amber and alarm red on black, with an outbreak timeline at the end.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Chakra+Petch:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#04080a;--ink:#dff7ee;--g:#2bffa8;--t:#19d3c5;--a:#ffb020;--r:#ff3b47;--dim:#8fb3a8;
+ --st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:16px/1.5 "Chakra Petch",system-ui,sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+canvas{display:block;touch-action:none;cursor:crosshair}
+#c,.hud,#boost{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#c{position:fixed;inset:0}
+button,input{font:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--g);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.hud{position:fixed;pointer-events:none;font-weight:600;text-shadow:0 0 6px #000,0 0 2px #000}
+#stats{top:calc(12px + var(--st));left:calc(14px + var(--sl));font-size:14px;color:var(--dim);width:190px}
+#stats b{color:var(--g);font:400 30px/1 Anton,Impact,sans-serif;display:block}
+#stats .kv{display:flex;justify-content:space-between;gap:8px}
+#stats .kv span{color:var(--ink)}
+#stats .kv #tok{color:var(--a)}
+.noise{height:8px;border-radius:4px;background:rgba(255,255,255,.1);margin-top:6px;overflow:hidden}
+.noise i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--t),var(--a),var(--r))}
+#board{top:calc(12px + var(--st));right:calc(14px + var(--sr));font-size:13px;width:190px;background:rgba(4,14,14,.62);border:1px solid rgba(43,255,168,.25);padding:8px 10px;border-radius:8px}
+#board div{color:var(--dim);font-size:12px}
+#board ol{margin:4px 0 0;padding-left:22px}
+#board li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#board li.me{color:var(--g)}
+#mini{bottom:calc(14px + var(--sb));right:calc(14px + var(--sr));width:120px;height:120px;border-radius:50%;border:1px solid rgba(255,59,71,.55);background:rgba(4,14,14,.62)}
+#cycle{bottom:calc(16px + var(--sb));left:50%;transform:translateX(-50%);display:flex;gap:4px;font-size:13px;text-shadow:none}
+#cycle span{padding:5px 10px;border-radius:999px;border:1px solid rgba(143,179,168,.3);color:var(--dim);background:rgba(4,14,14,.7);transition:all .25s}
+#cycle span.lit{color:#02130c;background:var(--g);border-color:var(--g);box-shadow:0 0 16px rgba(43,255,168,.6)}
+#toast{top:calc(14px + var(--st));left:50%;transform:translateX(-50%);max-width:min(520px,calc(100% - 440px));text-align:center;font-size:15px;background:rgba(4,14,14,.85);border:1px solid var(--t);border-radius:8px;padding:8px 14px;opacity:0;transition:opacity .3s;text-shadow:none}
+#toast.on{opacity:1}#toast.bad{border-color:var(--r);color:#ffd3d6}
+#boost{position:fixed;left:calc(18px + var(--sl));bottom:calc(18px + var(--sb));width:84px;height:84px;border-radius:50%;border:2px solid var(--g);background:rgba(43,255,168,.14);color:var(--g);font-weight:700;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#boost.on{background:rgba(43,255,168,.4);color:#02130c}
+@media(max-width:820px){#toast{top:auto;bottom:calc(150px + var(--sb));max-width:calc(100% - 28px)}}
+@media(max-width:600px){#stats{width:150px;font-size:12px}#board{width:140px;font-size:12px}#board li:nth-child(n+5){display:none}#mini{width:80px;height:80px}#cycle{bottom:calc(112px + var(--sb));font-size:11px}#cycle span{padding:4px 7px}}
+/* phones in landscape: little height to spare */
+@media(max-height:500px){#stats{width:150px;font-size:11px;line-height:1.35}#stats b{font-size:22px}.noise{margin-top:3px}
+ #board{width:140px;font-size:11px;padding:5px 8px}#board div{font-size:10px}#board li:nth-child(n+4){display:none}
+ #mini{width:72px;height:72px}#boost{width:70px;height:70px}
+ #cycle{bottom:calc(10px + var(--sb));font-size:11px}#cycle span{padding:3px 8px}
+ #toast{top:calc(10px + var(--st));bottom:auto;font-size:13px;padding:6px 10px;max-width:min(440px,calc(100% - 360px))}}
+</style>
+<canvas id="c" aria-label="Game field"></canvas>
+<div class="hud" id="stats" hidden><b id="len">0</b>length
+ <div class="kv">Stolen tokens <span id="tok">0</span></div>
+ <div class="kv">Hosts infected <span id="inf">0</span></div>
+ <div class="kv">Your copies <span id="kids">0</span></div>
+ <div class="noise"><i id="nz"></i></div><div class="kv">Noise <span id="nzt">0%</span></div>
+</div>
+<div class="hud" id="board"><div>Leaderboard</div><ol id="lb"></ol></div>
+<canvas class="hud" id="mini" width="240" height="240"></canvas>
+<div class="hud" id="cycle" hidden><span>Scan</span><span>Access</span><span>Drop</span><span>Run</span><span>Spread</span></div>
+<div class="hud" id="toast"></div>
+<button id="boost" type="button">BOOST</button>
+
+<style>
+.ov{position:fixed;inset:0;display:flex;padding:calc(20px + var(--st)) calc(20px + var(--sr)) calc(20px + var(--sb)) calc(20px + var(--sl));background:rgba(2,5,6,.86);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+.ov[hidden]{display:none}
+.card{margin:auto;max-width:980px;width:100%;display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:32px;align-items:center}
+.card img{width:100%;display:block;border-radius:10px;border:1px solid rgba(255,59,71,.45);box-shadow:0 0 50px rgba(43,255,168,.16)}
+h1,h2{font:400 clamp(44px,7vw,66px)/1.02 Anton,Impact,sans-serif;margin:0 0 10px;color:#fff;text-shadow:0 0 24px rgba(43,255,168,.35)}
+h2{color:var(--r);text-shadow:0 0 24px rgba(255,59,71,.4)}
+.card p{margin:0 0 12px;max-width:62ch}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 14px;padding:0;list-style:none;font-size:13px;counter-reset:s}
+.steps li{background:#071312;border:1px solid rgba(43,255,168,.22);border-radius:8px;padding:8px;color:var(--dim);line-height:1.3}
+.steps b{display:block;color:var(--g);font-size:14px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 16px;font-size:14px;color:var(--dim)}
+.legend i{display:inline-block;width:11px;height:14px;border:2px solid;border-radius:2px;margin-right:6px;vertical-align:-2px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.go{height:50px;padding:0 36px;min-width:180px;touch-action:manipulation;border-radius:8px;border:0;background:var(--g);color:#02130c;font-weight:700;font-size:18px;cursor:pointer;box-shadow:0 0 24px rgba(43,255,168,.45)}
+.go:hover{background:#7dffca}
+.tip{font-size:14px;color:var(--dim);border-left:3px solid var(--r);padding-left:12px;margin-top:16px!important}
+.credit{font-size:12px;color:var(--dim);opacity:.8;margin:10px 0 0!important}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.nums div{background:#071312;border:1px solid rgba(43,255,168,.22);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--dim)}
+.nums b{display:block;font:400 34px/1.1 Anton,Impact,sans-serif;color:var(--g)}
+#tl{width:100%;height:130px;display:block;margin:0 0 6px}
+.lessons{margin:0 0 16px;padding-left:20px;font-size:15px}
+.lessons li{margin-bottom:4px}
+.touch{display:none}
+@media(pointer:coarse){.touch{display:inline}.mouse{display:none}}
+@media(max-width:760px){.card{grid-template-columns:1fr;gap:16px}.card img{max-height:30vh;width:auto;max-width:100%;justify-self:center}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.go{width:100%}}
+@media(max-width:420px){.card p,.legend{font-size:14px}.steps li{padding:6px}.nums b{font-size:26px}}
+@media(max-height:500px){.card{grid-template-columns:1fr}.card img{display:none}h1,h2{font-size:38px;margin-bottom:6px}
+ .card p{font-size:14px;margin-bottom:8px}.steps{grid-template-columns:repeat(5,minmax(0,1fr));font-size:11px;margin-bottom:10px}.steps b{font-size:12px}.steps li{padding:6px}
+ .legend{font-size:13px;margin-bottom:10px}.tip{margin-top:10px!important}.go{width:auto}#tl{height:100px}}
+</style>
+<div class="ov" id="menu">
+ <div class="card">
+  <img src="poster.jpg" alt="Poster: A worm is poisoning AI agent files">
+  <div>
+   <h1>Hulud.io</h1>
+   <p>You're a worm loose among code repositories. Real worms spread in a cycle, and so do you:</p>
+   <ol class="steps">
+    <li><b>Scan</b>Find files in repos you can reach</li>
+    <li><b>Access</b>Spend stolen tokens to open locked repos</li>
+    <li><b>Drop</b>Touch a config file to poison it</li>
+    <li><b>Run</b>A developer opens it and the stealer runs</li>
+    <li><b>Spread</b>A copy of you spawns and keeps going</li>
+   </ol>
+   <div class="legend"><span><i style="border-color:var(--t)"></i>clean file</span><span><i style="border-color:var(--a)"></i>poisoned, waiting</span><span><i style="border-color:var(--r)"></i>payload ran</span><span>White cursor = developer</span></div>
+   <p>Fight back comes from scanner worms (touch their bodies and you're quarantined), developers who check a repo before opening it, and token rotation. Move fast and loud and the noise meter brings them down on you.</p>
+   <div class="row"><button class="go" id="play" type="button">Infect</button></div>
+   <p class="tip">Based on the "AI Hulud" warning: before an editor or agent opens a repo you don't trust, look through it on GitHub's website first. <span class="mouse">Steer with the mouse · hold click or Space to boost · ← → also steer.</span><span class="touch">Touch and drag anywhere to steer · hold the BOOST button to speed up.</span></p>
+   <p class="credit">Poster image and game concept: Founder, AI Angie LLC</p>
+  </div>
+ </div>
+</div>
+<div class="ov" id="over" hidden>
+ <div class="card" style="grid-template-columns:minmax(0,1fr);max-width:620px">
+  <div>
+   <h2>Quarantined</h2>
+   <p id="why"></p>
+   <div class="nums"><div><b id="oInf">0</b>hosts infected</div><div><b id="oLen">0</b>final length</div><div><b id="oBest">0</b>best hosts</div></div>
+   <svg id="tl" aria-label="Outbreak timeline"></svg>
+   <ul class="lessons" id="lessons"></ul>
+   <div class="row"><button class="go" id="again" type="button">Infect again</button></div>
+   <p class="tip">Real-world version of this game: a poisoned config file runs the moment someone opens the folder. Check suspect repos on GitHub, not in your editor.</p>
+  </div>
+ </div>
+</div>
+
+<script>
+{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const mini=document.getElementById('mini'),mctx=mini.getContext('2d');
+const $=id=>document.getElementById(id);
+const R=2300,TAU=Math.PI*2,BOTS=12,PEL=450,MAXKIDS=12;
+const FT=[['CLAUDE.md',9],['GEMINI.md',9],['AGENTS.md',9],['.cursorrules',8],['settings.json',7],['tasks.json',7],['mcp.json',8],['launch.json',6],['hooks.json',7],['.env',6],['package.json',5],['README.md',4]];
+const NAMES=['sentinel.exe','lint_daemon','quarantine','heuristic_v2','sandboxd','firewall_bot','patch_tuesday','honeypot','sig_scanner','audit_log','integrity_chk','zero_trust','scan_on_push','sec_review'];
+const RN=['acme/web-app','pixel/cli','orbit/api','nimbus/ui','quill/docs','forge/sdk','delta/infra','lumen/ml','harbor/bot','vega/site','atlas/core','ember/game','kite/mobile','sable/auth','tidal/data','juniper/ops','cobalt/sync','fern/agent'];
+const DEVS=['maya','raj','lena','omar','kai','ines','theo','yuki','sam','ade','noor','eli','zoe','ravi'];
+const HUES=[0,355,20,280,200,320,260,30,215];
+let LS=1;const fnt=(w,px)=>w+" "+Math.round(px*LS)+"px \"Chakra Petch\",sans-serif";
+let vw,vh,dpr,worms=[],pel=[],repos=[],links=[],files=[],devs=[],kids=[],pops=[],player=null,state='menu',frame=0,cam={x:0,y:0,z:1},aim=0,useMouse=true,keys={},boostHeld=false,last=performance.now();
+let tokens=0,noise=0,nextRot=0,rotWarned=false,stats,seen={},toastT=0,gateT=0,playT=0;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const rad=w=>8+Math.sqrt(w.mass)*.55;
+const angDiff=(a,b)=>{let d=(a-b)%TAU;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;return d};
+const dist2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
+function inCircle(m){const a=rnd(0,TAU),r=Math.sqrt(Math.random())*(R-m);return{x:Math.cos(a)*r,y:Math.sin(a)*r}}
+
+function resize(){dpr=Math.min(devicePixelRatio||1,2);vw=innerWidth;vh=innerHeight;LS=Math.min(vw,vh)<500?1.4:1;cv.width=vw*dpr;cv.height=vh*dpr;cv.style.width=vw+'px';cv.style.height=vh+'px'}
+addEventListener('resize',resize);resize();
+
+/* ---------- world ---------- */
+function initWorld(){
+for(let t=0;repos.length<RN.length&&t<8000;t++){const p=inCircle(330),r=rnd(165,215);
+ if(repos.every(o=>Math.hypot(o.x-p.x,o.y-p.y)>o.r+r+170))repos.push({x:p.x,y:p.y,r,name:RN[repos.length],cost:0,locked:false})}
+repos.sort((a,b)=>Math.hypot(a.x,a.y)-Math.hypot(b.x,b.y));
+repos.forEach((rp,i)=>{if(i%3!==0){rp.cost=1+(Math.random()*4|0);rp.locked=true}});
+repos.forEach((rp,i)=>{repos.map((o,j)=>[j,Math.hypot(o.x-rp.x,o.y-rp.y)]).filter(e=>e[0]!==i).sort((a,b)=>a[1]-b[1]).slice(0,2).forEach(([j])=>{if(!links.some(l=>l[0]===j&&l[1]===i))links.push([i,j])})});
+repos.forEach((rp,i)=>{const n=4+(Math.random()*3|0),o=rnd(0,TAU);
+ for(let k=0;k<n;k++){const a=o+k*TAU/n,t=FT[Math.random()*FT.length|0];files.push({x:rp.x+Math.cos(a)*rp.r*.58,y:rp.y+Math.sin(a)*rp.r*.58,t:t[0],v:t[1],st:0,tm:0,rp:i})}});
+for(let i=0;i<PEL;i++){const p=inCircle(30);addPellet(p.x,p.y,rnd(.4,1),[160,175,190,140][i%4])}
+DEVS.slice(0,12).forEach(n=>{const F=files[Math.random()*files.length|0];const d={name:n,x:F.x+rnd(-200,200),y:F.y+rnd(-200,200),st:'walk',t:0,F:null};newTarget(d);devs.push(d)});
+for(let i=0;i<BOTS;i++)spawnBot();
+}
+
+function addPellet(x,y,v,h){pel.push({x,y,v,h,s:rnd(0,TAU)})}
+function far(q,o,d){return!o||!o.alive||o.pts.every((s,i)=>i%4||Math.hypot(q.x-s.x,q.y-s.y)>d)}
+function mkWorm(name,hue,bot,mass,p,a){
+ const w={name,hue,bot,mass,a:a??rnd(0,TAU),ta:0,pts:[],boost:false,alive:true,kills:0,think:0,bt:0,safe:0,bits:''};
+ w.ta=w.a;for(let i=0;i<64;i++)w.bits+=Math.random()<.5?'0':'1';
+ const n=segs(w),g=rad(w)*.75;
+ for(let i=0;i<n;i++)w.pts.push({x:p.x-Math.cos(w.a)*i*g,y:p.y-Math.sin(w.a)*i*g});
+ return w;
+}
+const segs=w=>Math.max(10,Math.floor(8+w.mass/2.5));
+function spawnBot(){
+ const used=new Set(worms.filter(w=>w.alive).map(w=>w.name)),free=NAMES.filter(n=>!used.has(n));
+ let p,t=0;do{p=inCircle(400)}while(t++<60&&!far(p,player,800));
+ worms.push(mkWorm(free[Math.random()*free.length|0]||'scanner',HUES[Math.random()*HUES.length|0],true,rnd(20,150),p));
+}
+function newTarget(d){let best=null,bd=1e18;for(let k=0;k<5;k++){const F=files[Math.random()*files.length|0],dd=dist2(F,d);if(dd<bd){bd=dd;best=F}}d.F=best;d.st='walk';d.t=0}
+
+/* ---------- feedback ---------- */
+function popup(x,y,txt,c){pops.push({x,y,txt,c,t:0})}
+function toast(msg,bad){const el=$('toast');el.textContent=msg;el.className='hud on'+(bad?' bad':'');toastT=performance.now()+3800}
+function once(k,msg,bad){if(seen[k])return;seen[k]=1;toast(msg,bad)}
+const cyc=[...document.querySelectorAll('#cycle span')],litT=[0,0,0,0,0];
+function light(i){litT[i]=performance.now()+1300}
+
+/* ---------- worm cycle ---------- */
+function poison(F,byKid){
+ if(F.st)return;F.st=1;F.tm=performance.now();stats.poisoned++;noise+=byKid?2:5;light(2);
+ if(!byKid){player.mass+=2;popup(F.x,F.y-30,F.t+' poisoned','#ffb020')}
+ once('drop','Payload dropped in '+F.t+'. It does nothing until a developer opens the folder.');
+}
+function trigger(F,d){
+ F.st=2;F.tm=performance.now();const tk=F.v>=8?2:1;tokens+=tk;stats.infected++;stats.stolen+=tk;noise+=8;
+ player.mass+=F.v*2;light(3);
+ popup(F.x,F.y-30,d.name+' opened '+F.t+' · +'+tk+' token'+(tk>1?'s':''),'#ff3b47');
+ if(kids.length<MAXKIDS){spawnKid(F.x,F.y);light(4)}
+ once('run',d.name+' opened the folder and your stealer ran. You took their tokens, and a copy of you is spreading.');
+}
+function spawnKid(x,y){const a=rnd(0,TAU),k={a,ta:a,life:1500,pts:[],T:null,th:0};
+ for(let i=0;i<9;i++)k.pts.push({x:x-Math.cos(a)*i*6,y:y-Math.sin(a)*i*6});kids.push(k);stats.kids++}
+function stepKid(k,f){
+ k.life-=f;
+ if(--k.th<=0){k.th=30;if(!k.T||k.T.st||repos[k.T.rp].locked){let b=null,bd=1e18;const h=k.pts[0];
+  for(const F of files){if(F.st||repos[F.rp].locked||kids.some(o=>o!==k&&o.T===F))continue;const d=dist2(F,h);if(d<bd){bd=d;b=F}}k.T=b}}
+ const h=k.pts[0];
+ if(k.T){k.ta=Math.atan2(k.T.y-h.y,k.T.x-h.x);if(dist2(k.T,h)<18*18){poison(k.T,true);light(4);k.T=null;k.th=0}}
+ else if(Math.random()<.03)k.ta=k.a+rnd(-1.5,1.5);
+ const d=angDiff(k.ta,k.a);k.a+=Math.max(-.1*f,Math.min(.1*f,d));
+ h.x+=Math.cos(k.a)*2.5*f;h.y+=Math.sin(k.a)*2.5*f;
+ if(h.x*h.x+h.y*h.y>(R-30)**2){k.a+=Math.PI;k.ta=k.a}
+ for(let i=1;i<k.pts.length;i++){const a=k.pts[i-1],b=k.pts[i],dx=b.x-a.x,dy=b.y-a.y,dd=Math.hypot(dx,dy)||1;b.x=a.x+dx/dd*6;b.y=a.y+dy/dd*6}
+ for(const w of worms){if(!w.bot||!w.alive)continue;if(dist2(w.pts[0],h)<(rad(w)+8)**2){k.life=0;stats.kidsLost++;popup(h.x,h.y-16,w.name+' caught a copy','#19d3c5');break}}
+}
+function stepDev(d,f,now){
+ if(d.st==='walk'){const dx=d.F.x-d.x,dy=d.F.y-d.y,dd=Math.hypot(dx,dy);
+  if(dd<14){d.st='open';d.t=0}else{d.x+=dx/dd*2.1*f;d.y+=dy/dd*2.1*f}}
+ else if(d.st==='open'){d.t+=f;if(d.t>=45){const F=d.F;
+  if(F.st===1&&state==='play'){
+   if(Math.random()<.12+noise/100*.55){F.st=0;stats.cleanedByDev++;d.st='inspect';d.t=0;popup(F.x,F.y-30,d.name+' checked GitHub first · cleaned','#19d3c5');
+    once('inspect',d.name+' looked at the repo on GitHub before opening it and deleted your poisoned file. The louder you are, the more developers do this.',true);return}
+   trigger(F,d)}
+  newTarget(d)}}
+ else if(d.st==='inspect'){d.t+=f;if(d.t>80)newTarget(d)}
+}
+function gate(now){
+ const h=player.pts[0];
+ for(const rp of repos){if(!rp.locked)continue;const dx=h.x-rp.x,dy=h.y-rp.y,d=Math.hypot(dx,dy)||1;
+  if(d>=rp.r+rad(player)*.5)continue;
+  if(tokens>=rp.cost){tokens-=rp.cost;rp.locked=false;light(1);popup(rp.x,rp.y-rp.r-20,'Access granted: '+rp.name,'#2bffa8');
+   once('access','You used stolen tokens to get into '+rp.name+'. That is how this kind of worm reaches new repos.');}
+  else{const e=rp.r+rad(player)*.5;h.x=rp.x+dx/d*e;h.y=rp.y+dy/d*e;
+   if(now>gateT){gateT=now+3000;toast(rp.name+' is locked. You need '+rp.cost+' stolen token'+(rp.cost>1?'s':'')+' to get in.',true)}}}
+}
+function rotate(){
+ const h=player.pts[0];let n=0;
+ for(const rp of repos)if(rp.cost&&!rp.locked&&Math.hypot(h.x-rp.x,h.y-rp.y)>rp.r+40){rp.locked=true;n++}
+ stats.revoked+=tokens;tokens=0;stats.rotations++;
+ toast('Token rotation: every stolen token was revoked'+(n?' and '+n+' repo'+(n>1?'s':'')+' locked again':'')+'.',true);
+}
+
+/* ---------- worms ---------- */
+function kill(w,by){
+ if(!w.alive)return;w.alive=false;
+ for(let i=0;i<w.pts.length;i+=2){const s=w.pts[i];addPellet(s.x+rnd(-8,8),s.y+rnd(-8,8),rnd(1,2.2)*(w.mass/w.pts.length*1.4),w.hue)}
+ if(by&&by.kills!==undefined){by.kills++;if(by===player)popup(w.pts[0].x,w.pts[0].y,w.name+' quarantined','#2bffa8')}
+ if(w===player)gameOver(by);
+}
+function hazard(x,y,self){
+ if(x*x+y*y>(R-60)**2)return true;
+ for(const o of worms){if(o===self||!o.alive)continue;const ro=rad(o)+22,h=o.pts[0],reach=o.pts.length*ro+200;
+  if(Math.abs(h.x-x)>reach||Math.abs(h.y-y)>reach)continue;
+  for(let i=0;i<o.pts.length;i+=2){const s=o.pts[i],dx=s.x-x,dy=s.y-y;if(dx*dx+dy*dy<ro*ro)return true}}
+ return false;
+}
+function botThink(b){
+ const h=b.pts[0],r=rad(b),la=45+r*3,pr=a=>hazard(h.x+Math.cos(a)*la,h.y+Math.sin(a)*la,b);
+ b.boost=false;
+ if(pr(b.a)){const L=pr(b.a-.8),Rt=pr(b.a+.8);b.ta=b.a+(L&&!Rt?1.3:!L&&Rt?-1.3:(Math.random()<.5?1.6:-1.6));return}
+ if(player&&player.alive&&player.safe<=0){const ph=player.pts[0],d=Math.hypot(ph.x-h.x,ph.y-h.y),loud=noise>60;
+  if((b.mass>player.mass*1.25||(loud&&b.mass>player.mass*.5))&&d<(loud?750:480)){
+   const tx=ph.x+Math.cos(player.a)*140,ty=ph.y+Math.sin(player.a)*140;b.ta=Math.atan2(ty-h.y,tx-h.x);b.boost=b.mass>40&&Math.random()<(loud?.7:.4);return}}
+ let best=null,bd=(300+noise*5)**2;
+ for(const F of files){if(!F.st)continue;const d=dist2(F,h);if(d<bd){bd=d;best=F}}
+ if(!best){bd=320*320;for(let i=0;i<pel.length;i+=3){const p=pel[i],d=dist2(p,h);if(d<bd){bd=d;best=p}}}
+ if(best)b.ta=Math.atan2(best.y-h.y,best.x-h.x);else if(Math.random()<.2)b.ta=b.a+rnd(-1,1);
+}
+function step(w,f){
+ if(w.bot&&--w.think<=0){w.think=6+(Math.random()*5|0);botThink(w)}
+ const tr=(.08-Math.min(w.mass,800)*.00004)*f*(w.boost?.75:1);
+ w.a+=Math.max(-tr,Math.min(tr,angDiff(w.ta,w.a)));
+ const bo=w.boost&&w.mass>15,sp=(bo?5.6:2.8)*f,h=w.pts[0];
+ if(bo){w.mass-=.1*f;w.bt+=f;if(w===player)noise+=.22*f;if(w.bt>5){w.bt=0;const t=w.pts[w.pts.length-1];addPellet(t.x,t.y,.45,w.hue)}}
+ h.x+=Math.cos(w.a)*sp;h.y+=Math.sin(w.a)*sp;
+ const n=segs(w);while(w.pts.length<n){const t=w.pts[w.pts.length-1];w.pts.push({x:t.x,y:t.y})}
+ while(w.pts.length>n)w.pts.pop();
+ const g=rad(w)*.75;
+ for(let i=1;i<w.pts.length;i++){const a=w.pts[i-1],b=w.pts[i],dx=b.x-a.x,dy=b.y-a.y,dd=Math.hypot(dx,dy)||1;b.x=a.x+dx/dd*g;b.y=a.y+dy/dd*g}
+ const r=rad(w),er=(r+10)**2;
+ for(let i=pel.length-1;i>=0;i--){const p=pel[i],dx=p.x-h.x,dy=p.y-h.y,dd=dx*dx+dy*dy;
+  if(dd<er){w.mass+=p.v;pel[i]=pel[pel.length-1];pel.pop()}
+  else if(dd<(r+60)**2){p.x-=dx*.12*f;p.y-=dy*.12*f}}
+ const fr=(r+22)**2;
+ for(const F of files){if(dist2(F,h)>fr)continue;
+  if(w.bot){if(F.st){F.st=0;stats&&stats.cleanedByScan++;popup(F.x,F.y-30,w.name+' quarantined '+F.t,'#19d3c5')}}
+  else if(!F.st&&!repos[F.rp].locked)poison(F,false)}
+ if(w.safe>0)w.safe-=f;
+}
+function collide(){
+ for(const A of worms){if(!A.alive)continue;const h=A.pts[0],ra=rad(A);
+  if(h.x*h.x+h.y*h.y>R*R){if(!(A.safe>0))kill(A,'the firewall');continue}
+  if(A.safe>0)continue;
+  outer:for(const B of worms){if(B===A||!B.alive)continue;const rb=rad(B),hb=B.pts[0],reach=B.pts.length*rb+100;
+   if(Math.abs(h.x-hb.x)>reach||Math.abs(h.y-hb.y)>reach)continue;
+   const lim=(ra*.55+rb)**2;
+   for(let i=0;i<B.pts.length;i++){const s=B.pts[i],dx=h.x-s.x,dy=h.y-s.y;if(dx*dx+dy*dy<lim){kill(A,B);break outer}}}}
+ worms=worms.filter(w=>w.alive||w===player);
+}
+
+function update(f,now){
+ const playing=state==='play'&&player&&player.alive;
+ if(playing){
+  if(!useMouse){if(keys.l)player.ta=player.a-.5;else if(keys.r)player.ta=player.a+.5;else player.ta=player.a}else player.ta=aim;
+  player.boost=boostHeld||keys.sp;
+ }
+ for(const w of worms)if(w.alive)step(w,f);
+ if(playing)gate(now);
+ collide();
+ for(const d of devs)stepDev(d,f,now);
+ for(const k of kids)stepKid(k,f);kids=kids.filter(k=>k.life>0);
+ if(worms.filter(w=>w.bot).length<BOTS&&Math.random()<.02)spawnBot();
+ if(pel.length<PEL&&frame%2==0){const p=inCircle(30);addPellet(p.x,p.y,rnd(.4,1),[160,175,190,140][frame%4])}
+ if(pel.length>2400)pel.splice(0,pel.length-2400);
+ for(const F of files)if(F.st===2&&now-F.tm>15000)F.st=0;
+ noise=Math.max(0,Math.min(100,noise-.05*f));
+ if(playing){
+  playT+=f/60;
+  if(frame%60==0)stats.tl.push(stats.infected);
+  const h=player.pts[0];if(files.some(F=>!F.st&&!repos[F.rp].locked&&dist2(F,h)<260*260))light(0);
+  if(!rotWarned&&now>nextRot-6000){rotWarned=true;toast('Defenders spotted the stolen tokens. Rotation in 6 seconds: spend them now.',true)}
+  if(now>nextRot){rotate();nextRot=now+rnd(45000,60000);rotWarned=false}
+ }
+ for(const p of pops)p.t+=f;pops=pops.filter(p=>p.t<80);
+ let tx,ty;
+ if(player){tx=player.pts[0].x;ty=player.pts[0].y}else{const t=now/9000;tx=Math.cos(t)*900;ty=Math.sin(t*.8)*700}
+ cam.x+=(tx-cam.x)*.15;cam.y+=(ty-cam.y)*.15;
+ const short=Math.min(vw,vh),base=Math.max(short<500?.56:.7,Math.min(1.2,short/820)),m=playing?player.mass:40;// phones get a wider view
+ cam.z+=(base*(1.05-Math.min(m,1400)/2600)-cam.z)*.04;
+}
+
+/* ---------- drawing ---------- */
+const FC=['#19d3c5','#ffb020','#ff3b47'];
+function drawRepo(rp){
+ ctx.beginPath();ctx.arc(rp.x,rp.y,rp.r,0,TAU);ctx.fillStyle=rp.locked?'rgba(255,59,71,.045)':'rgba(25,211,197,.05)';ctx.fill();
+ ctx.lineWidth=rp.locked?4:2;ctx.strokeStyle=rp.locked?'rgba(255,59,71,.6)':'rgba(25,211,197,.35)';if(rp.locked)ctx.setLineDash([16,10]);ctx.stroke();ctx.setLineDash([]);
+ ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.font=fnt(700,15);ctx.fillStyle=rp.locked?'#ff8a92':'#9fe9da';
+ ctx.fillText(rp.name,rp.x,rp.y-rp.r+30);
+ if(rp.locked){const x=rp.x,y=rp.y-rp.r+48;ctx.strokeStyle='#ff8a92';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x-38,y-4,5,Math.PI,0);ctx.stroke();ctx.fillStyle='#ff8a92';ctx.fillRect(x-45,y-4,14,10);
+  ctx.font=fnt(600,13);ctx.fillText(rp.cost+' token'+(rp.cost>1?'s':''),x+8+(LS-1)*20,y+5)}
+}
+function drawFile(F,t){
+ ctx.save();ctx.translate(F.x+(F.st===2?rnd(-1.2,1.2):0),F.y);const c=FC[F.st];
+ if(F.st===1){ctx.strokeStyle='rgba(255,176,32,.35)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,28+Math.sin(t/180)*4,0,TAU);ctx.stroke()}
+ ctx.fillStyle=['rgba(25,211,197,.12)','rgba(255,176,32,.2)','rgba(255,59,71,.24)'][F.st];ctx.strokeStyle=c;ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(-15,-19);ctx.lineTo(5,-19);ctx.lineTo(15,-9);ctx.lineTo(15,19);ctx.lineTo(-15,19);ctx.closePath();ctx.fill();ctx.stroke();
+ ctx.beginPath();ctx.moveTo(5,-19);ctx.lineTo(5,-9);ctx.lineTo(15,-9);ctx.stroke();
+ if(F.st){ctx.fillStyle=c;ctx.font='700 22px "Chakra Petch",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(F.st===1?'?':'!',0,3)}
+ else for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(-9,-6+k*8);ctx.lineTo(k==1?3:8,-6+k*8);ctx.stroke()}
+ ctx.fillStyle=['#9fe9da','#ffc860','#ff6b74'][F.st];ctx.font=fnt(600,12);ctx.textAlign='center';ctx.textBaseline='alphabetic';
+ ctx.fillText(F.st===2?'STEALER RAN':F.t,0,36);ctx.restore();
+}
+function drawDev(d){
+ ctx.save();ctx.translate(d.x,d.y);
+ if(d.st==='open'){ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,22,-Math.PI/2,-Math.PI/2+TAU*d.t/45);ctx.stroke()}
+ ctx.fillStyle='#fff';ctx.strokeStyle='#04080a';ctx.lineWidth=2;ctx.beginPath();
+ ctx.moveTo(0,0);ctx.lineTo(0,21);ctx.lineTo(5,16);ctx.lineTo(9,25);ctx.lineTo(13,23);ctx.lineTo(9,14);ctx.lineTo(15,14);ctx.closePath();ctx.stroke();ctx.fill();
+ ctx.font=fnt(600,12);ctx.textAlign='left';ctx.textBaseline='middle';
+ const lbl=d.st==='inspect'?d.name+' · checking GitHub':d.st==='open'?d.name+' · opening…':d.name;
+ const tw=ctx.measureText(lbl).width;ctx.fillStyle=d.st==='inspect'?'#19d3c5':'#3d7bff';ctx.beginPath();ctx.roundRect(16,22,tw+12,18*LS,4);ctx.fill();
+ ctx.fillStyle=d.st==='inspect'?'#02130c':'#fff';ctx.fillText(lbl,22,22+9.5*LS);
+ if(d.st==='inspect'){ctx.strokeStyle='#19d3c5';ctx.lineWidth=3;ctx.beginPath();ctx.arc(-14,-14,8,0,TAU);ctx.moveTo(-8,-8);ctx.lineTo(-2,-2);ctx.stroke()}
+ ctx.restore();
+}
+function drawWorm(w,t){
+ const p=w.pts,r=rad(w);
+ if(w.safe>0&&Math.floor(t/120)%2)ctx.globalAlpha=.45;
+ ctx.lineCap='round';ctx.lineJoin='round';
+ ctx.strokeStyle=`hsla(${w.hue},100%,60%,${w.boost&&w.mass>15?.38:.14})`;ctx.lineWidth=r*2+(w.boost?18:9);
+ ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);for(let i=1;i<p.length;i++)ctx.lineTo(p[i].x,p[i].y);ctx.stroke();
+ for(let i=p.length-1;i>0;i--){const s=p[i],b=(i>>1)%3;
+  ctx.fillStyle=`hsl(${w.hue},${b?85:95}%,${b==0?55:b==1?40:28}%)`;ctx.beginPath();ctx.arc(s.x,s.y,r,0,TAU);ctx.fill()}
+ ctx.fillStyle=`hsla(${w.hue},100%,90%,.7)`;ctx.font=`700 ${Math.round(r*1.05)}px "Chakra Petch",monospace`;ctx.textAlign='center';ctx.textBaseline='middle';
+ for(let i=3;i<p.length;i+=3)ctx.fillText(w.bits[i%64],p[i].x,p[i].y);
+ const h=p[0],ca=Math.cos(w.a),sa=Math.sin(w.a);
+ ctx.fillStyle=`hsl(${w.hue},100%,62%)`;ctx.beginPath();ctx.arc(h.x,h.y,r*1.12,0,TAU);ctx.fill();
+ for(const sd of[-1,1]){const ex=h.x+ca*r*.35-sa*r*.5*sd,ey=h.y+sa*r*.35+ca*r*.5*sd;
+  ctx.fillStyle='#e9fff7';ctx.beginPath();ctx.arc(ex,ey,r*.4,0,TAU);ctx.fill();
+  ctx.fillStyle='#ff2436';ctx.beginPath();ctx.arc(ex+ca*r*.15,ey+sa*r*.15,r*.21,0,TAU);ctx.fill()}
+ if(w!==player){ctx.fillStyle='rgba(223,247,238,.75)';ctx.font=fnt(600,13);ctx.textBaseline='alphabetic';ctx.fillText(w.name,h.x,h.y-r-12)}
+ ctx.globalAlpha=1;
+}
+function drawKid(k){
+ ctx.globalAlpha=Math.min(1,k.life/120);
+ for(let i=k.pts.length-1;i>=0;i--){const s=k.pts[i];ctx.fillStyle=i?`hsl(150,90%,${i%2?45:60}%)`:'#b8ffe0';ctx.beginPath();ctx.arc(s.x,s.y,i?5:6,0,TAU);ctx.fill()}
+ const h=k.pts[0];ctx.fillStyle='#ff2436';ctx.beginPath();ctx.arc(h.x+Math.cos(k.a)*2,h.y+Math.sin(k.a)*2,2,0,TAU);ctx.fill();
+ ctx.globalAlpha=1;
+}
+function draw(t){
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#04080a';ctx.fillRect(0,0,vw,vh);
+ const z=cam.z,x0=cam.x-vw/2/z,y0=cam.y-vh/2/z,x1=cam.x+vw/2/z,y1=cam.y+vh/2/z;
+ ctx.setTransform(dpr*z,0,0,dpr*z,dpr*(vw/2-cam.x*z),dpr*(vh/2-cam.y*z));
+ const G=90;ctx.strokeStyle='rgba(25,211,197,.06)';ctx.lineWidth=1/z;ctx.beginPath();
+ for(let x=Math.floor(x0/G)*G;x<x1;x+=G){ctx.moveTo(x,y0);ctx.lineTo(x,y1)}
+ for(let y=Math.floor(y0/G)*G;y<y1;y+=G){ctx.moveTo(x0,y);ctx.lineTo(x1,y)}ctx.stroke();
+ ctx.fillStyle='rgba(255,30,50,.13)';ctx.beginPath();ctx.rect(x0-10,y0-10,x1-x0+20,y1-y0+20);ctx.arc(0,0,R,0,TAU,true);ctx.fill();
+ ctx.strokeStyle='rgba(255,59,71,.75)';ctx.lineWidth=6;ctx.setLineDash([26,14]);ctx.beginPath();ctx.arc(0,0,R,0,TAU);ctx.stroke();
+ ctx.strokeStyle='rgba(25,211,197,.14)';ctx.lineWidth=3;ctx.setLineDash([4,12]);ctx.beginPath();
+ for(const[i,j]of links){const a=repos[i],b=repos[j],an=Math.atan2(b.y-a.y,b.x-a.x);ctx.moveTo(a.x+Math.cos(an)*a.r,a.y+Math.sin(an)*a.r);ctx.lineTo(b.x-Math.cos(an)*b.r,b.y-Math.sin(an)*b.r)}
+ ctx.stroke();ctx.setLineDash([]);
+ const vis=(x,y,m)=>x>x0-m&&x<x1+m&&y>y0-m&&y<y1+m;
+ for(const rp of repos)if(vis(rp.x,rp.y,rp.r+20))drawRepo(rp);
+ ctx.globalCompositeOperation='lighter';
+ for(const p of pel){if(!vis(p.x,p.y,10))continue;const s=2+p.v*2.4+Math.sin(t/250+p.s)*.8;
+  ctx.fillStyle=`hsla(${p.h},100%,60%,.22)`;ctx.fillRect(p.x-s*1.6,p.y-s*1.6,s*3.2,s*3.2);
+  ctx.fillStyle=`hsl(${p.h},100%,68%)`;ctx.fillRect(p.x-s/2,p.y-s/2,s,s)}
+ ctx.globalCompositeOperation='source-over';
+ for(const F of files)if(vis(F.x,F.y,60))drawFile(F,t);
+ for(const k of kids)if(vis(k.pts[0].x,k.pts[0].y,60))drawKid(k);
+ for(const w of worms){if(!w.alive||w===player)continue;const h=w.pts[0];if(vis(h.x,h.y,w.pts.length*rad(w)))drawWorm(w,t)}
+ if(player&&player.alive)drawWorm(player,t);
+ for(const d of devs)if(vis(d.x,d.y,120))drawDev(d);
+ ctx.textAlign='center';ctx.textBaseline='alphabetic';
+ for(const p of pops){ctx.globalAlpha=Math.max(0,1-p.t/80);ctx.fillStyle=p.c;ctx.font=fnt(700,16);ctx.fillText(p.txt,p.x,p.y-p.t*.6)}
+ ctx.globalAlpha=1;
+}
+function drawMini(){
+ const S=240,k=S/2/R,X=v=>S/2+v*k;mctx.clearRect(0,0,S,S);
+ for(const rp of repos){mctx.strokeStyle=rp.locked?'rgba(255,59,71,.6)':'rgba(25,211,197,.5)';mctx.lineWidth=2;mctx.beginPath();mctx.arc(X(rp.x),X(rp.y),rp.r*k,0,TAU);mctx.stroke()}
+ for(const F of files)if(F.st){mctx.fillStyle=FC[F.st];mctx.fillRect(X(F.x)-2,X(F.y)-2,4,4)}
+ mctx.fillStyle='#7dffca';for(const c of kids)mctx.fillRect(X(c.pts[0].x)-1.5,X(c.pts[0].y)-1.5,3,3);
+ for(const w of worms){if(!w.alive)continue;mctx.fillStyle=w===player?'#2bffa8':`hsla(${w.hue},90%,60%,.8)`;
+  const h=w.pts[0],s=w===player?11:4+Math.min(w.mass,600)/120;mctx.beginPath();mctx.arc(X(h.x),X(h.y),s/2,0,TAU);mctx.fill()}
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function drawHud(now){
+ const live=worms.filter(w=>w.alive).sort((a,b)=>b.mass-a.mass);
+ $('lb').innerHTML=live.slice(0,8).map(w=>`<li class="${w===player?'me':''}">${esc(w.name)} · ${Math.floor(w.mass)}</li>`).join('');
+ if(player&&player.alive){$('len').textContent=Math.floor(player.mass);$('tok').textContent=tokens;$('inf').textContent=stats.infected;$('kids').textContent=kids.length;
+  $('nz').style.width=noise.toFixed(0)+'%';$('nzt').textContent=noise.toFixed(0)+'%'}
+ cyc.forEach((s,i)=>s.classList.toggle('lit',now<litT[i]));
+ if(toastT&&now>toastT){$('toast').classList.remove('on');toastT=0}
+}
+
+/* ---------- game flow ---------- */
+function loop(now){
+ const f=Math.min((now-last)/16.67,3);last=now;frame++;
+ update(f,now);draw(now);
+ if(frame%10==0){drawMini();drawHud(now)}
+ requestAnimationFrame(loop);
+}
+function getBest(){try{return +localStorage.getItem('hulud-best-hosts')||0}catch(e){return 0}}
+function gameOver(by){
+ state='dead';$('cycle').hidden=true;
+ const best=Math.max(stats.infected,getBest());try{localStorage.setItem('hulud-best-hosts',best)}catch(e){}
+ $('why').textContent=typeof by==='string'?'You crossed the firewall at the edge of the network.':'Your head hit '+by.name+'’s body. Scanners hunt for unusual activity, and your noise was '+Math.round(noise)+'% when you were caught.';
+ $('oInf').textContent=stats.infected;$('oLen').textContent=Math.floor(player.mass);$('oBest').textContent=best;
+ stats.tl.push(stats.infected);
+ const L=[],s=(n,w)=>n+' '+w+(n===1?'':'s');
+ L.push(`You poisoned ${s(stats.poisoned,'file')} and developers ran ${stats.infected} of them, giving you ${s(stats.stolen,'stolen token')} and ${s(stats.kids,'copy')==='1 copy'?'1 copy':stats.kids+' copies'} of yourself.`);
+ if(stats.cleanedByDev)L.push(`${s(stats.cleanedByDev,'poisoned file')} never ran because a developer checked the repo on GitHub first.`);
+ if(stats.cleanedByScan||stats.kidsLost)L.push(`Scanners quarantined ${s(stats.cleanedByScan,'infected file')}${stats.kidsLost?' and caught '+(stats.kidsLost===1?'1 copy':stats.kidsLost+' copies')+' of you':''}.`);
+ if(stats.rotations)L.push(`Token rotation ran ${stats.rotations===1?'once':stats.rotations+' times'} and revoked ${s(stats.revoked,'stolen token')}.`);
+ $('lessons').innerHTML=L.map(x=>'<li>'+esc(x)+'</li>').join('');
+ setTimeout(()=>{if(state==='dead'){$('over').hidden=false;drawTimeline();$('again').focus()}},1100);
+}
+function drawTimeline(){
+ const svg=$('tl'),W=svg.clientWidth||520,H=130,d=stats.tl.length?stats.tl:[0],n=d.length,mx=Math.max(1,...d);
+ const px=i=>34+(W-44)*(n>1?i/(n-1):1),py=v=>H-24-(H-38)*v/mx;
+ let line=d.map((v,i)=>(i?'L':'M')+px(i).toFixed(1)+' '+py(v).toFixed(1)).join(' ');
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ svg.innerHTML=`<path d="${line} L${px(n-1)} ${H-24} L${px(0)} ${H-24}Z" fill="rgba(255,59,71,.18)"/><path d="${line}" fill="none" stroke="#ff3b47" stroke-width="2.5"/>
+ <line x1="34" x2="${W-10}" y1="${H-24}" y2="${H-24}" stroke="rgba(143,179,168,.4)"/>
+ <text x="30" y="${py(mx)+4}" text-anchor="end" fill="#8fb3a8" font-size="12">${mx}</text><text x="30" y="${H-20}" text-anchor="end" fill="#8fb3a8" font-size="12">0</text>
+ <text x="34" y="${H-6}" fill="#8fb3a8" font-size="12">Outbreak timeline: hosts infected over ${Math.round(playT)}s</text>`;
+}
+function start(){
+ const nm='ai_hulud';
+ if(player)worms=worms.filter(w=>w!==player);
+ for(const rp of repos)rp.locked=rp.cost>0;
+ for(const F of files)F.st=0;
+ kids=[];tokens=0;noise=0;playT=0;seen={};
+ stats={poisoned:0,infected:0,stolen:0,kids:0,kidsLost:0,cleanedByDev:0,cleanedByScan:0,revoked:0,rotations:0,tl:[0]};
+ const open=repos.filter(r=>!r.cost);let p,rp;
+ for(let k=0;k<50;k++){rp=open[Math.random()*open.length|0];const a=rnd(0,TAU);p={x:rp.x+Math.cos(a)*(rp.r+90),y:rp.y+Math.sin(a)*(rp.r+90)};
+  if(p.x*p.x+p.y*p.y<(R-160)**2&&worms.every(o=>far(p,o,450)))break}
+ player=mkWorm(nm,158,false,24,p,Math.atan2(rp.y-p.y,rp.x-p.x));player.safe=180;worms.push(player);
+ cam.x=p.x;cam.y=p.y;aim=player.a;nextRot=performance.now()+50000;rotWarned=false;
+ $('menu').hidden=true;$('over').hidden=true;$('stats').hidden=false;$('cycle').hidden=false;
+ state='play';
+ toast('Slither into '+rp.name+' and touch its config files to poison them.');
+}
+$('play').addEventListener('click',start);
+$('again').addEventListener('click',start);
+
+function setAim(e){aim=Math.atan2(e.clientY-vh/2,e.clientX-vw/2);useMouse=true}
+cv.addEventListener('pointermove',setAim);
+cv.addEventListener('pointerdown',e=>{setAim(e);if(e.pointerType==='mouse')boostHeld=true;else $('boost').style.display='block'});
+addEventListener('pointerup',e=>{if(e.pointerType==='mouse')boostHeld=false});
+const bb=$('boost');
+bb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();boostHeld=true;bb.classList.add('on')});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>bb.addEventListener(ev,()=>{boostHeld=false;bb.classList.remove('on')}));
+if(matchMedia('(pointer:coarse)').matches)bb.style.display='block';
+addEventListener('keydown',e=>{if(state==='menu'&&e.key==='Enter'&&document.activeElement===document.body){start();return}
+ if(state!=='play')return;const k=e.key;
+ if(k===' '){keys.sp=true;e.preventDefault()}
+ if(k==='ArrowLeft'||k==='a'||k==='A'){keys.l=true;useMouse=false}
+ if(k==='ArrowRight'||k==='d'||k==='D'){keys.r=true;useMouse=false}});
+addEventListener('keyup',e=>{const k=e.key;if(k===' ')keys.sp=false;if(k==='ArrowLeft'||k==='a'||k==='A')keys.l=false;if(k==='ArrowRight'||k==='d'||k==='D')keys.r=false});
+addEventListener('blur',()=>{keys={};boostHeld=false;bb.classList.remove('on')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){keys={};boostHeld=false;bb.classList.remove('on')}});
+// iOS Safari ignores user-scalable=no for pinch; block the gesture so the page never zooms mid-game
+['gesturestart','gesturechange'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault()));
+
+initWorld();drawHud(performance.now());requestAnimationFrame(loop);
+}
+</script>
+</body></html>
