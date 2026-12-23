@@ -7,6 +7,21 @@
 <meta name="apple-mobile-web-app-title" content="Hulud.io">
 <meta name="theme-color" content="#04080a">
 <title>Hulud.io</title>
+  <!-- Google tag (gtag.js): the same property as zerosparse.com. Loads only on
+       zerosparse.com (not the local dev server), and not when the browser
+       sends Global Privacy Control. -->
+  <script>
+    if (/(^|\.)zerosparse\.com$/.test(location.hostname) && !navigator.globalPrivacyControl) {
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){ dataLayer.push(arguments); }
+      var gaScript = document.createElement('script');
+      gaScript.async = true;
+      gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-NJRPMQ0YSF';
+      document.head.appendChild(gaScript);
+      gtag('js', new Date());
+      gtag('config', 'G-NJRPMQ0YSF');
+    }
+  </script>
 <meta name="claude:search" content="A slither.io-style browser game that plays out how a computer worm spreads: steer a glowing worm between repositories, poison AI agent config files like CLAUDE.md, wait for developer cursors to open them, steal tokens to unlock locked repos, and watch copies of yourself spread. Scanner worms, careful developers, token rotation and a noise meter fight back. Neon green, amber and alarm red on black, with an outbreak timeline at the end.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Chakra+Petch:wght@400;600;700&display=swap" rel="stylesheet">
